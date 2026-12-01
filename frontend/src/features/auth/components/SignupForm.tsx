@@ -54,7 +54,7 @@ const SignupForm = () => {
     try {
       setIsSubmitting(true);
       // On n'envoie pas confirm_password au backend
-      const { confirm_password, ...formData } = data;
+      const formData = data;
       
       // Convertir les données du formulaire au format attendu par l'API
       const signupData: UserCreate = {
@@ -63,9 +63,9 @@ const SignupForm = () => {
         full_name: formData.full_name
       };
       
-      await signup(signupData);
+      const succeeded = await signup(signupData);
       
-      if (!state.error) {
+      if (succeeded) {
         setSuccessMessage('Compte créé avec succès! Vous pouvez maintenant vous connecter.');
         reset();
         // Redirection vers la page de connexion après 2 secondes

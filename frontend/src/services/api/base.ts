@@ -1,5 +1,12 @@
-import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
-import { ApiResponse, ErrorResponse, Token } from '../../types/api';
+import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
+import { ApiResponse } from '../../types/api';
+
+export function getApiErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error) && typeof error.response?.data?.detail === 'string') {
+    return error.response.data.detail;
+  }
+  return error instanceof Error ? error.message : 'Une erreur est survenue';
+}
 
 class BaseApiService {
   protected api: AxiosInstance;
@@ -32,22 +39,15 @@ class BaseApiService {
       async (error) => {
         const originalRequest = error.config;
         
-        // Si l'erreur est 401 (Non autorisé) et que ce n'est pas déjà une tentative de rafraîchissement
-        if (error.response?.status === 401 && !originalRequest._retry) {
-          // Redirection vers la page de login
-          // On pourrait mettre en place un refreshToken ici si c'était implémenté côté API
+        const isLoginOrSignup = originalRequest?.url === '/auth/login/access-token'
+          || originalRequest?.url === '/auth/signup';
+        if (error.response?.status === 401 && !isLoginOrSignup) {
           localStorage.removeItem('token');
           localStorage.removeItem('user');
           window.location.href = '/login';
         }
-        
-        // Formater l'erreur pour qu'elle soit cohérente avec notre type ErrorResponse
-        const errorResponse: ErrorResponse = {
-          detail: error.response?.data?.detail || error.message,
-          status_code: error.response?.status
-        };
-        
-        return Promise.reject(errorResponse);
+        // Preserve the AxiosError so auth and API helpers can read its status/detail.
+        return Promise.reject(error);
       }
     );
   }
@@ -62,12 +62,12 @@ class BaseApiService {
     } catch (error) {
       return {
         success: false,
-        message: error instanceof Error ? error.message : 'Une erreur est survenue'
+        message: getApiErrorMessage(error)
       };
     }
   }
   
-  protected async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
+  protected async post<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
     try {
       const response = await this.api.post<T>(url, data, config);
       return {
@@ -77,12 +77,12 @@ class BaseApiService {
     } catch (error) {
       return {
         success: false,
-        message: error instanceof Error ? error.message : 'Une erreur est survenue'
+        message: getApiErrorMessage(error)
       };
     }
   }
   
-  protected async put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
+  protected async put<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
     try {
       const response = await this.api.put<T>(url, data, config);
       return {
@@ -92,7 +92,7 @@ class BaseApiService {
     } catch (error) {
       return {
         success: false,
-        message: error instanceof Error ? error.message : 'Une erreur est survenue'
+        message: getApiErrorMessage(error)
       };
     }
   }
@@ -107,7 +107,7 @@ class BaseApiService {
     } catch (error) {
       return {
         success: false,
-        message: error instanceof Error ? error.message : 'Une erreur est survenue'
+        message: getApiErrorMessage(error)
       };
     }
   }

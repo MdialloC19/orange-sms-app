@@ -91,8 +91,8 @@ const authReducer = (state: AuthState, action: AuthAction): AuthState => {
 // Type pour le contexte
 type AuthContextType = {
   state: AuthState;
-  login: (credentials: LoginRequest) => Promise<void>;
-  signup: (userData: UserCreate) => Promise<void>;
+  login: (credentials: LoginRequest) => Promise<boolean>;
+  signup: (userData: UserCreate) => Promise<boolean>;
   logout: () => void;
   clearError: () => void;
 };
@@ -116,19 +116,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           type: 'LOGIN_SUCCESS', 
           payload: { token: response.data.access_token } 
         });
-        // Idéalement, nous récupérerions les infos de l'utilisateur ici 
-        // Mais notre API actuelle ne le permet pas directement
+        const profile = await authService.getCurrentUser();
+        if (profile.success && profile.data) dispatch({ type: 'SET_USER', payload: profile.data });
+        return true;
       } else {
         dispatch({ 
           type: 'LOGIN_FAILURE', 
           payload: response.message || 'Email ou mot de passe incorrect' 
         });
+        return false;
       }
     } catch (error) {
       dispatch({ 
         type: 'LOGIN_FAILURE', 
         payload: error instanceof Error ? error.message : 'Une erreur est survenue lors de la connexion' 
       });
+      return false;
     }
   };
   
@@ -144,17 +147,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           type: 'SIGNUP_SUCCESS', 
           payload: response.data 
         });
+        return true;
       } else {
         dispatch({ 
           type: 'SIGNUP_FAILURE', 
           payload: response.message || 'Échec de l\'inscription' 
         });
+        return false;
       }
     } catch (error) {
       dispatch({ 
         type: 'SIGNUP_FAILURE', 
         payload: error instanceof Error ? error.message : 'Une erreur est survenue lors de l\'inscription' 
       });
+      return false;
     }
   };
   
@@ -171,8 +177,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   
   // Vérification de l'authentification lors du montage du composant
   useEffect(() => {
-    // Si nous avions un endpoint pour récupérer l'utilisateur courant, nous l'utiliserions ici
-    // C'est un point d'amélioration pour l'API backend
+    if (!localStorage.getItem('token')) return;
+    let cancelled = false;
+    authService.getCurrentUser().then((response) => {
+      if (cancelled) return;
+      if (response.success && response.data) dispatch({ type: 'SET_USER', payload: response.data });
+    });
+    return () => { cancelled = true; };
   }, []);
   
   return (

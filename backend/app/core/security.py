@@ -1,43 +1,35 @@
-from datetime import datetime, timedelta
-from typing import Any, Optional, Union
+from datetime import datetime, timedelta, timezone
 
-from jose import jwt
-from passlib.context import CryptContext
-from pydantic import ValidationError
+import jwt
+from pwdlib import PasswordHash
+from pwdlib.exceptions import UnknownHashError
+from pwdlib.hashers.argon2 import Argon2Hasher
+from pwdlib.hashers.bcrypt import BcryptHasher
 
 from app.core.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# New passwords use Argon2; existing bcrypt hashes remain verifiable.
+pwd_context = PasswordHash((Argon2Hasher(), BcryptHasher()))
+ALGORITHM = 'HS256'
 
-ALGORITHM = "HS256"
 
-
-def create_access_token(
-    subject: Union[str, Any], expires_delta: Optional[timedelta] = None
-) -> str:
-    """
-    Crée un token JWT pour l'authentification
-    """
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(
-            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
-        )
-    to_encode = {"exp": expire, "sub": str(subject)}
-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
-    return encoded_jwt
+def create_access_token(subject: str, expires_delta: timedelta | None = None) -> str:
+    lifetime = expires_delta if expires_delta is not None else timedelta(
+        minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+    return jwt.encode(
+        {'exp': datetime.now(timezone.utc) + lifetime, 'sub': str(subject)},
+        settings.SECRET_KEY.get_secret_value(),
+        algorithm=ALGORITHM,
+    )
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """
-    Vérifie si le mot de passe en clair correspond au hash stocké
-    """
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except (ValueError, UnknownHashError):
+        return False
 
 
 def get_password_hash(password: str) -> str:
-    """
-    Crée un hash sécurisé pour le mot de passe
-    """
     return pwd_context.hash(password)

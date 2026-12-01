@@ -1,54 +1,28 @@
-# React + TypeScript + Vite
+# Interface Orange SMS Pro
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interface React 18 et TypeScript pour l’inscription, la connexion, les contacts et l’historique des SMS. Les appels passent par l’API FastAPI du dépôt.
 
-Currently, two official plugins are available:
+## Démarrage
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Prérequis : Node.js 22.12+ (branches 22 et 24 testées).
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+```bash
+cp .env.example .env
+npm ci --ignore-scripts
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+`VITE_API_URL` désigne la base de l’API, par défaut `http://localhost:8000/api/v1`. Les variables `VITE_*` sont accessibles au navigateur ; les secrets Orange et JWT se configurent dans le backend.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Contrôles
 
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
+```bash
+npm run build
+npm run lint
+npm test
+npm audit
 ```
+
+Les tests Vitest simulent les réponses HTTP pour vérifier les sessions et les erreurs d’authentification sans appeler l’API Orange. La compilation lance TypeScript en mode projet avant Vite.
+
+Voir le [guide du dépôt](../README.md) pour MongoDB, le backend, la configuration Orange et les limites de fonctionnement.

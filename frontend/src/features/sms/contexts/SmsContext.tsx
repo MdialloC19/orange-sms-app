@@ -98,7 +98,7 @@ const smsReducer = (state: SmsState, action: SmsAction): SmsState => {
 // Type pour le contexte
 type SmsContextType = {
   state: SmsState;
-  sendSms: (smsData: SMSSend) => Promise<void>;
+  sendSms: (smsData: SMSSend) => Promise<boolean>;
   fetchSmsHistory: (skip?: number, limit?: number) => Promise<void>;
   clearError: () => void;
   clearSuccess: () => void;
@@ -123,17 +123,20 @@ export const SmsProvider = ({ children }: { children: ReactNode }) => {
           type: 'SEND_SMS_SUCCESS', 
           payload: response.data 
         });
+        return true;
       } else {
         dispatch({ 
           type: 'SEND_SMS_FAILURE', 
           payload: response.message || 'Échec de l\'envoi du SMS' 
         });
+        return false;
       }
     } catch (error) {
       dispatch({ 
         type: 'SEND_SMS_FAILURE', 
         payload: error instanceof Error ? error.message : 'Une erreur est survenue lors de l\'envoi du SMS' 
       });
+      return false;
     }
   }, []);
   

@@ -1,8 +1,9 @@
+from bson.errors import InvalidId
 from typing import Any, List
 from beanie import PydanticObjectId
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from motor.motor_asyncio import AsyncIOMotorDatabase
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api import schemas
 from app.core import sms
@@ -19,12 +20,12 @@ router = APIRouter()
     summary="Envoyer un SMS via Orange",
     description="""
     Envoie un SMS via l'API Orange et enregistre l'historique.
-    
+
     **Requête**:
     - recipient_number: Numéro de téléphone du destinataire (format international)
     - message: Contenu du message SMS
     - recipient_id: ID du contact dans la base de données (optionnel)
-    
+
     **Réponse**:
     - id: Identifiant unique du SMS
     - sender_id: ID de l'utilisateur qui a envoyé le SMS
@@ -33,14 +34,14 @@ router = APIRouter()
     - status: Statut actuel du SMS
     - created_at: Date d'envoi
     - updated_at: Dernière mise à jour
-    
+
     **Code d'erreur**:
     - 500: Erreur lors de l'envoi du SMS
     """
 )
 async def send_sms(
     *,
-    db: AsyncIOMotorDatabase = Depends(get_db),
+    db: AsyncDatabase = Depends(get_db),
     sms_in: schemas.SMSSend,
     current_user: models.User = Depends(get_current_user)
 ) -> Any:
@@ -56,11 +57,10 @@ async def send_sms(
             recipient_id=sms_in.recipient_id
         )
         return result
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=500, detail="Erreur interne du serveur") from None
 
 
 @router.get(
@@ -69,19 +69,19 @@ async def send_sms(
     summary="Lister l'historique des SMS",
     description="""
     Récupère l'historique des SMS envoyés par l'utilisateur courant.
-    
+
     **Paramètres**:
     - skip: Nombre d'éléments à sauter (pour la pagination)
     - limit: Nombre maximum d'éléments à retourner (par défaut: 100)
-    
+
     **Réponse**:
     - Liste d'objets SMS avec leurs détails
     """
 )
 async def get_sms_history(
-    skip: int = 0,
-    limit: int = 100,
-    db: AsyncIOMotorDatabase = Depends(get_db),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=100),
+    db: AsyncDatabase = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ) -> Any:
     """
@@ -99,20 +99,20 @@ async def get_sms_history(
     summary="Détails d'un SMS spécifique",
     description="""
     Récupère les détails complets d'un SMS spécifique.
-    
+
     **Paramètres**:
     - sms_id: Identifiant unique du SMS
-    
+
     **Réponse**:
     - Détails complets du SMS
-    
+
     **Code d'erreur**:
     - 404: SMS non trouvé ou ID invalide
     """
 )
 async def get_sms(
     sms_id: str,
-    db: AsyncIOMotorDatabase = Depends(get_db),
+    db: AsyncDatabase = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ) -> Any:
     """
@@ -126,7 +126,7 @@ async def get_sms(
                 detail="SMS non trouvé"
             )
         return sms
-    except (ValueError, HTTPException):
+    except (ValueError, InvalidId, HTTPException):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="SMS non trouvé ou ID invalide"
@@ -139,22 +139,22 @@ async def get_sms(
     summary="Vérifier le statut d'un SMS",
     description="""
     Vérifie le statut de livraison d'un SMS envoyé.
-    
+
     **Paramètres**:
     - sms_id: Identifiant unique du SMS
-    
+
     **Réponse**:
     - status: Statut actuel du SMS
     - delivery_time: Heure de livraison (si disponible)
     - error: Message d'erreur (si applicable)
-    
+
     **Code d'erreur**:
     - 404: SMS non trouvé ou ID invalide
     """
 )
 async def check_sms_status(
     sms_id: str,
-    db: AsyncIOMotorDatabase = Depends(get_db),
+    db: AsyncDatabase = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ) -> Any:
     """
@@ -168,20 +168,19 @@ async def check_sms_status(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="SMS non trouvé"
             )
-        
+
         if not db_sms.message_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Ce SMS n'a pas d'identifiant de message (envoi initial échoué)"
             )
-        
+
         status_result = await sms.check_sms_status(db, sms_id)
         return schemas.SMSDeliveryStatus(
             message_id=db_sms.message_id,
             status=status_result["status"]
         )
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erreur lors de la vérification du statut: {str(e)}"
-        )
+    except HTTPException:
+        raise
+    except (ValueError, InvalidId):
+        raise HTTPException(status_code=404, detail="SMS non trouvé ou ID invalide") from None

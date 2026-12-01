@@ -10,7 +10,7 @@ function formatLoginData(credentials: LoginRequest): URLSearchParams {
   return params;
 }
 
-class AuthService extends BaseApiService {
+export class AuthService extends BaseApiService {
   async login(credentials: LoginRequest): Promise<ApiResponse<Token>> {
     try {
       // Utiliser URLSearchParams pour OAuth2
@@ -37,7 +37,6 @@ class AuthService extends BaseApiService {
         data: response.data as Token
       };
     } catch (error) {
-      console.error('Erreur de connexion:', error);
       
       let errorMessage = 'Erreur lors de la connexion';
       
@@ -77,7 +76,6 @@ class AuthService extends BaseApiService {
         data: response.data as User
       };
     } catch (error) {
-      console.error('Erreur d\'inscription:', error);
       let errorMessage = 'Erreur lors de l\'inscription';
       
       // Gestion spécifique des erreurs du backend
@@ -92,6 +90,10 @@ class AuthService extends BaseApiService {
     }
   }
   
+  async getCurrentUser(): Promise<ApiResponse<User>> {
+    return this.get<User>('/auth/me');
+  }
+
   logout(): void {
     localStorage.removeItem('token');
     localStorage.removeItem('user');

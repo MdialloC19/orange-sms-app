@@ -35,7 +35,7 @@ export interface SMSDeliveryStatus {
   message_id: string;
   status: string;
   delivery_status?: string;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
 }
 
 // Types pour les requêtes d'API

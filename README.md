@@ -1,322 +1,135 @@
-# 📱 Application Orange SMS Pro Sénégal
+# Orange SMS Pro Sénégal
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.104.0-009688.svg?style=flat&logo=FastAPI&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-18.x-61DAFB.svg?style=flat&logo=react&logoColor=white)](https://reactjs.org/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248.svg?style=flat&logo=mongodb&logoColor=white)](https://www.mongodb.com/cloud/atlas)
-[![Orange API](https://img.shields.io/badge/Orange-SMS%20API-FF6600.svg?style=flat&logo=orange&logoColor=white)](https://developer.orange.com/apis/sms-sn/overview)
+Application de gestion de contacts et d’envoi de SMS : React/TypeScript pour l’interface, FastAPI pour l’API, MongoDB pour les données et API Orange pour l’envoi.
 
-Bienvenue sur le projet Orange SMS Pro Sénégal ! Cette application complète te permet d'envoyer des SMS aux clients via l'API d'Orange Sénégal, de gérer tes contacts et de suivre l'historique des messages envoyés.
+## Fonctionnalités
 
-## 🚀 Guide de démarrage rapide (pour développeurs juniors)
+- Inscription, connexion et profil utilisateur avec JWT expirant.
+- Contacts et historique privés à chaque utilisateur.
+- Normalisation des numéros pris en charge par ce prototype : préfixes 70, 75, 76, 77 et 78, avec ou sans indicatif `+221`/`221`.
+- Envoi via Orange avec délai maximal, erreurs publiques sans identifiants et conservation de l’historique.
 
-### 1. Configurer le backend
+Le suivi de livraison opérateur reste à implémenter. Un statut `sent` signifie que la requête a été acceptée par Orange, sans confirmer la réception sur le téléphone. Voir les [notifications de livraison documentées par Orange](https://developer.orange.com/apis/sms-sn/api-reference).
+
+## Installation locale
+
+Prérequis testés : Python 3.13, Node.js 22.12+ (branches 22 et 24), npm et MongoDB 8. Python 3.14+ n’est pas pris en charge par la version de Beanie verrouillée.
 
 ```bash
-# Cloner le repo (si ce n'est pas déjà fait)
-git clone [URL_DU_REPO]
+git clone https://github.com/MdialloC19/orange-sms-app.git
 cd orange-sms-app
-
-# Créer un environnement virtuel Python
-cd backend
-python -m venv venv
-
-# Sur Mac/Linux
-source venv/bin/activate
-# Sur Windows
-# venv\Scripts\activate
-
-# Installer les dépendances
-pip install -r requirements.txt
-
-# Créer fichier .env à partir de l'exemple
-cp .env.example .env
-
-# Démarrer le serveur
-uvicorn app.main:app --reload --port 8000
+python3.13 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r backend/requirements.txt
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-### 2. Configurer le frontend
+Dans `backend/.env`, renseigner `SECRET_KEY` avec une valeur aléatoire d’au moins 32 caractères, générée par exemple avec `openssl rand -hex 32`. Garder cette clé stable entre les redémarrages ; son remplacement invalide les sessions existantes. La variable MongoDB s’appelle exactement `MONGODB_URL`.
+
+Une base locale peut être lancée avec Docker :
 
 ```bash
-# Dans un nouveau terminal
-cd orange-sms-app/frontend
+docker run --detach --name orange-sms-dev --publish 127.0.0.1:27017:27017 mongo:8.0
+```
 
-# Installer les dépendances
-npm install
+La configuration d’exemple utilise `mongodb://127.0.0.1:27017` et la base `sms_orange`. Pour Atlas, fournir sa propre URI et autoriser l’adresse IP du serveur. L’application ouvre un pool par processus au démarrage et ferme ce pool à l’arrêt. Si MongoDB est indisponible, le démarrage échoue ; aucune base de secours n’est créée.
 
-# Démarrer le frontend
+Lancer le backend :
+
+```bash
+cd backend
+../.venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+Dans un second terminal, depuis la racine du dépôt :
+
+```bash
+cd frontend
+npm ci --ignore-scripts
 npm run dev
 ```
 
-## ✨ Ce que cette application fait
+Ouvrir <http://localhost:5173>, créer un compte puis se connecter. L’API interactive est disponible sur <http://localhost:8000/docs>. Les JWT expirent après 60 minutes par défaut ; les nouveaux mots de passe utilisent Argon2 et les anciens hachages bcrypt restent vérifiables.
 
-- 🔐 Connexion et création de compte
-- 📞 Gestion des contacts téléphoniques (ajout, modification, suppression)
-- 📱 Envoi de SMS via Orange Sénégal
-- 📊 Suivi de l'historique des SMS envoyés
+## Configuration
 
-## 🔧 Configuration nécessaire
+| Variable backend | Usage |
+| --- | --- |
+| `SECRET_KEY` | Signature HS256 des JWT, obligatoire, au moins 32 caractères |
+| `MONGODB_URL` | URI MongoDB obligatoire |
+| `MONGODB_DB_NAME` | Base utilisée, `sms_orange` par défaut |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Durée positive d’une session, 60 par défaut |
+| `BACKEND_CORS_ORIGINS` | Tableau JSON des origines autorisées, par défaut `["http://localhost:5173"]` |
+| `ORANGE_CLIENT_ID`, `ORANGE_CLIENT_SECRET` | Identifiants de l’application Orange |
+| `ORANGE_SENDER_ADDRESS` | Adresse expéditeur attribuée par Orange, au format international |
+| `ORANGE_SENDER_NAME` | Nom expéditeur optionnel, selon l’autorisation Orange |
 
-### Pour le fichier .env du backend (important!)
+Les identifiants Orange sont nécessaires uniquement pour envoyer de vrais SMS. Les comptes et contacts fonctionnent sans eux ; un envoi non configuré renvoie `503`. Un envoi réel consomme le forfait associé au compte Orange.
 
-Modifie le fichier `.env` dans le dossier `backend` avec:
+Le frontend utilise uniquement `VITE_API_URL` (par défaut `http://localhost:8000/api/v1`). Les variables `VITE_*` sont publiques dans le navigateur : tous les secrets restent côté backend. Les fichiers `.env` sont exclus de Git.
 
-```
-# Base de données MongoDB Atlas
-MONGODBURL=mongodb+srv://username:password@cluster.mongodb.net/orange_sms_db
-MONGODB_DB_NAME=orange_sms_db
+## API principale
 
-# Clé secrète (pour sécuriser les tokens)
-SECRET_KEY=une_clef_secrete_longue_et_aleatoire
+Toutes les routes de contacts et de SMS exigent `Authorization: Bearer <token>`.
 
-# Identifiants Orange SMS Pro
-ORANGE_CLIENT_ID=ton_client_id_orange
-ORANGE_CLIENT_SECRET=ton_client_secret_orange
-```
+| Méthode et route | Usage |
+| --- | --- |
+| `POST /api/v1/auth/signup` | JSON : email, password, full_name optionnel |
+| `POST /api/v1/auth/login/access-token` | Formulaire OAuth2 : username=email, password |
+| `GET /api/v1/auth/me` | Profil du compte connecté |
+| `GET, POST /api/v1/contacts/` | Lister/créer ses contacts |
+| `GET, PUT, DELETE /api/v1/contacts/{id}` | Lire/modifier/supprimer son contact |
+| `POST /api/v1/sms/send` | JSON : recipient_number, message (1 à 160 caractères), recipient_id optionnel |
+| `GET /api/v1/sms/history` | Historique du compte connecté |
+| `GET /api/v1/sms/{id}` | Détails de son message |
+| `GET /api/v1/sms/{id}/status` | Suivi opérateur non implémenté : `501` pour un message envoyé |
 
-## 🧠 Comment tout fonctionne
+Un identifiant de ressource invalide ou appartenant à un autre compte renvoie `404`. Les listes acceptent `skip >= 0` et `1 <= limit <= 100`. Les requêtes invalides renvoient `400`, les sessions invalides `401` et les comptes désactivés `403`.
 
-### 1. Architecture globale
+Un dépassement de délai d’envoi renvoie `504` et laisse le message `pending` : Orange peut déjà avoir reçu la requête. Vérifier l’historique et le compte Orange avant de réessayer ; aucun nouvel essai automatique n’est effectué. Les erreurs opérateur renvoient `502` sans exposer leur corps de réponse.
 
-```
-┌─────────────┐      ┌─────────────┐      ┌─────────────┐
-│   Frontend  │ <──> │   Backend   │ <──> │  MongoDB &  │
-│   (React)   │      │  (FastAPI)  │      │  Orange API │
-└─────────────┘      └─────────────┘      └─────────────┘
-```
+## Vérification
 
-### 2. Structure du projet
-
-```
-project/
-├── backend/               # API FastAPI
-│   ├── app/
-│   │   ├── api/          # Endpoints et routes
-│   │   ├── core/         # Config et sécurité
-│   │   ├── db/           # Connexion MongoDB
-│   │   └── utils/        # Utilitaires
-│   └── .env              # Variables d'environnement
-└── frontend/             # Application React
-    ├── src/
-    │   ├── components/   # Composants UI
-    │   ├── features/     # Fonctionnalités
-    │   └── services/     # Services API
-    └── .env              # Config frontend
-```
-
-## Configuration du Backend
-
-1. **Créer un environnement virtuel Python**
+Installer les dépendances de développement verrouillées :
 
 ```bash
-cd orange-sms-app/backend
-python3 -m venv venv
-source venv/bin/activate  # Sur Windows: venv\Scripts\activate
+.venv/bin/python -m pip install --require-hashes -r backend/requirements-dev.txt
 ```
 
-2. **Installer les dépendances**
+Les tests créent puis suppriment une base au nom aléatoire. Utiliser une instance MongoDB locale dédiée :
 
 ```bash
-pip install -r requirements.txt
+docker run --detach --rm --name orange-sms-test --publish 127.0.0.1:27018:27017 mongo:8.0
+cd backend
+TEST_MONGODB_URL=mongodb://127.0.0.1:27018 ../.venv/bin/python -m pytest -q
+cd ..
+docker stop orange-sms-test
 ```
 
-3. **Configurer les variables d'environnement**
-
-Créez un fichier `.env` à partir du modèle `.env.example` :
+Les appels Orange sont simulés : aucun SMS réel n’est envoyé par les tests.
 
 ```bash
-cp .env.example .env
+cd frontend
+npm ci --ignore-scripts
+npm run build
+npm run lint
+npm test
+npm audit
 ```
 
-Puis modifiez les valeurs dans le fichier `.env`, particulièrement :
+L’intégration continue exécute les tests backend avec MongoDB 8 et vérifie le frontend sous Node.js 22 et 24.
 
-- `SECRET_KEY` : Une clé secrète pour la sécurité (cryptage des tokens)
-- `MONGODB_URL` : L'URL de connexion à votre base de données MongoDB Atlas
-- `ORANGE_CLIENT_ID` et `ORANGE_CLIENT_SECRET` : Vos identifiants pour l'API Orange
-
-4. **Lancer le serveur de développement**
+Pour auditer Python : `.venv/bin/pip-audit -r backend/requirements.txt --disable-pip --no-deps`. Pour mettre à jour les verrous, installer `pip-tools` dans l’environnement Python 3.13, puis, depuis `backend/` :
 
 ```bash
-uvicorn app.main:app --reload
+../.venv/bin/pip-compile --generate-hashes --strip-extras --output-file requirements.txt requirements.in
+../.venv/bin/pip-compile --generate-hashes --strip-extras --allow-unsafe --output-file requirements-dev.txt requirements-dev.in
 ```
 
-Le serveur sera disponible à l'adresse http://localhost:8000
+Le verrou de développement est contraint par le verrou de production. L’override npm limité à `sucrase > glob` remplace une dépendance transitive signalée par l’audit ; la compilation vérifie son utilisation par l’outillage Tailwind.
 
-## Configuration de MongoDB Atlas
+## Avant une mise en production
 
-1. Créez un compte sur [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) si vous n'en avez pas déjà un.
-2. Créez un nouveau cluster (le niveau gratuit est suffisant pour commencer).
-3. Créez un utilisateur de base de données avec des permissions de lecture/écriture.
-4. Configurez l'accès réseau (ajoutez votre adresse IP).
-5. Obtenez votre chaîne de connexion et remplacez `<username>`, `<password>` et `<cluster>` par vos informations.
+Configurer HTTPS, les origines CORS et les secrets du serveur, puis ajouter une limitation de débit et des quotas d’envoi par compte. L’inscription est publique : aucun mécanisme d’approbation des comptes n’est encore implémenté. Prévoir aussi l’idempotence des envois et l’intégration des notifications de livraison Orange.
 
-## 📱 Comment utiliser l'API (points d'entrée principaux)
-
-### 🔑 Authentification
-
-- **/api/v1/auth/login/access-token** - Se connecter
-  ```
-  POST avec { "username": "email@example.com", "password": "ton_mot_de_passe" }
-  ```
-
-### 👥 Gestion des contacts
-
-- **/api/v1/contacts/** - Obtenir tous les contacts
-  ```
-  GET avec en-tête: "Authorization: Bearer ton_token"
-  ```
-
-- **/api/v1/contacts/** - Créer un contact
-  ```
-  POST avec { "name": "Nom Prénom", "phone_number": "+221701234567" }
-  ```
-
-### 💬 Envoi de SMS
-
-- **/api/v1/sms/send** - Envoyer un SMS
-  ```
-  POST avec { "recipient_number": "+221701234567", "message": "Ton message" }
-  ```
-
-- **/api/v1/sms/history** - Voir l'historique des SMS
-  ```
-  GET avec en-tête: "Authorization: Bearer ton_token"
-  ```
-
-## 📋 Validation des numéros sénégalais
-
-L'application gère automatiquement le format des numéros sénégalais:
-
-✅ **Formats acceptés**:
-- +221 70 123 45 67
-- 00221 76 123 45 67
-- 77 123 45 67
-- 221781234567
-
-⚠️ **Important**: Seuls les préfixes 70, 75, 76, 77, 78 sont valides pour le Sénégal
-
-## 🔄 Dépannage et résolution des problèmes courants
-
-### 1. Erreur de connexion à MongoDB
-
-**Problème**: `Erreur de connexion à MongoDB: connection error`
-
-**Solution**:
-- Vérifie que l'URL MongoDB dans `.env` est correcte
-- Assure-toi que ton adresse IP est autorisée dans MongoDB Atlas
-- Vérifie que ton nom d'utilisateur et mot de passe MongoDB sont corrects
-
-### 2. Erreur d'authentification
-
-**Problème**: `401 Unauthorized` lors de la connexion
-
-**Solution**:
-- Assure-toi que l'utilisateur existe dans la base de données
-- Vérifie que le nom de la base de données dans `.env` est correct
-- Utilise la commande de débogage `python debug_mongodb.py` pour vérifier les utilisateurs
-
-### 3. Problème d'envoi de SMS
-
-**Problème**: Erreur lors de l'envoi d'un SMS
-
-**Solution**:
-- Vérifie que tes identifiants Orange API sont corrects
-- Assure-toi que le format du numéro de téléphone est valide (commence par +221)
-- Vérifie que tu as des crédits SMS disponibles
-
-## 📚 Documentation
-
-Accède à la documentation interactive de l'API:
-
-- **Swagger UI**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **ReDoc**: [http://localhost:8000/redoc](http://localhost:8000/redoc)
-
-## 🍊 Configuration de l'API Orange SMS Pro Sénégal 
-
-### 1. Créer un compte développeur
-
-1. Va sur [Orange Developer](https://developer.orange.com/)
-2. Crée un compte (c'est gratuit)
-3. Abonne-toi à l'API SMS Pro Sénégal
-
-### 2. Obtenir tes identifiants
-
-1. Crée une nouvelle application dans le portail développeur
-2. Note ton `client_id` et ton `client_secret`
-3. Ajoute-les dans ton fichier `.env`
-
-### 3. Acheter des crédits SMS (quand tu seras prêt)
-
-1. Utilise Orange Money pour acheter des crédits SMS
-2. Les crédits seront automatiquement liés à ton compte
-
-## 🌐 Structure des données
-
-### 1. Collections MongoDB
-
-- **users**: Stocke les utilisateurs et leurs informations d'authentification
-- **contacts**: Stocke les contacts avec leurs numéros de téléphone
-- **sms_messages**: Stocke l'historique des SMS envoyés
-
-### 2. Format des données
-
-**Contact**:
-```json
-{
-  "name": "Nom du contact",
-  "phone_number": "+221701234567",
-  "notes": "Note optionnelle",
-  "owner_id": "ID_de_l_utilisateur"
-}
-```
-
-**SMS**:
-```json
-{
-  "content": "Contenu du message",
-  "recipient_number": "+221701234567",
-  "status": "sent",
-  "sender_id": "ID_de_l_utilisateur"
-}
-```
-
-## 🎯 Pour aller plus loin
-
-### Tutoriels recommandés
-
-1. **FastAPI**: 
-   - [Tutoriel officiel](https://fastapi.tiangolo.com/tutorial/)
-   - [FastAPI avec MongoDB](https://www.mongodb.com/developer/languages/python/python-quickstart-fastapi/)
-
-2. **MongoDB**:
-   - [Tutoriel MongoDB pour débutants](https://www.mongodb.com/basics)
-   - [MongoDB Atlas](https://docs.atlas.mongodb.com/getting-started/)
-
-3. **React + TypeScript**:
-   - [React pour débutants](https://reactjs.org/tutorial/tutorial.html)
-   - [TypeScript avec React](https://react-typescript-cheatsheet.netlify.app/)
-
-## 🧠 Conseils pour développeurs juniors
-
-1. **Commencer petit**: Comprends d'abord comment fonctionne la connexion et la création de contacts
-
-2. **Aide au débogage**:
-   - Utilise les outils de développeur Chrome (F12) pour le frontend
-   - Consulte les logs du serveur pour les erreurs backend
-   - Les messages d'erreur sont souvent instructifs!
-
-3. **Utilise la documentation**:
-   - La documentation Swagger (http://localhost:8000/docs) est interactive
-   - Tu peux tester tous les endpoints directement dans le navigateur
-
-## 🤝 Besoin d'aide?
-
-Si tu as des questions ou des problèmes avec ce projet, n'hésite pas à:
-1. Consulter la documentation fournie
-2. Chercher dans les issues GitHub existantes
-3. Poser une nouvelle question dans les issues GitHub
-
----
-
-**Projet développé par MDIALLOC19@**
-
+Pour une base existante, effectuer une sauvegarde et vérifier les emails en doublon ou les index incompatibles avant le démarrage : l’email porte un index unique. Aucune migration destructive ni suppression de données n’est automatisée. Le flux Orange réel doit être validé avec un compte et un expéditeur autorisés ; les tests ne vérifient ni les crédits ni la livraison réelle.

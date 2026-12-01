@@ -125,8 +125,8 @@ const contactReducer = (state: ContactState, action: ContactAction): ContactStat
 type ContactContextType = {
   state: ContactState;
   fetchContacts: () => Promise<void>;
-  createContact: (contactData: ContactCreate) => Promise<void>;
-  updateContact: (contactId: string, contactData: ContactUpdate) => Promise<void>;
+  createContact: (contactData: ContactCreate) => Promise<boolean>;
+  updateContact: (contactId: string, contactData: ContactUpdate) => Promise<boolean>;
   deleteContact: (contactId: string) => Promise<void>;
   setCurrentContact: (contact: Contact) => void;
   clearCurrentContact: () => void;
@@ -179,6 +179,7 @@ export const ContactProvider = ({ children }: { children: ReactNode }) => {
           type: 'CREATE_CONTACT_SUCCESS', 
           payload: response.data 
         });
+        return true;
       } else {
         dispatch({ 
           type: 'CREATE_CONTACT_FAILURE', 
@@ -191,6 +192,7 @@ export const ContactProvider = ({ children }: { children: ReactNode }) => {
         payload: error instanceof Error ? error.message : 'Une erreur est survenue lors de la création du contact' 
       });
     }
+    return false;
   }, []);
   
   // Fonction pour mettre à jour un contact
@@ -205,6 +207,7 @@ export const ContactProvider = ({ children }: { children: ReactNode }) => {
           type: 'UPDATE_CONTACT_SUCCESS', 
           payload: response.data 
         });
+        return true;
       } else {
         dispatch({ 
           type: 'UPDATE_CONTACT_FAILURE', 
@@ -217,6 +220,7 @@ export const ContactProvider = ({ children }: { children: ReactNode }) => {
         payload: error instanceof Error ? error.message : 'Une erreur est survenue lors de la mise à jour du contact' 
       });
     }
+    return false;
   }, []);
   
   // Fonction pour supprimer un contact

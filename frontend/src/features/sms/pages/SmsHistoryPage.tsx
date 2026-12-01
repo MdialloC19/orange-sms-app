@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/contexts/AuthContext';
 import { useSms } from '../contexts/SmsContext';
-import { SMS } from '../../../types/api';
 
 // Types pour les filtres
 type SmsFilter = {
