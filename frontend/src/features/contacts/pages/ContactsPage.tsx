@@ -31,11 +31,11 @@ const contactSchema = z.object({
     .refine(
       (value) => {
         // Nettoyer le numéro de tous les espaces, tirets, etc.
-        const cleaned = value.replace(/[\s\-\.()]/g, '');
+        const cleaned = value.replace(/[\s.()-]/g, '');
         
         // Format valide: +221 7X XXX XX XX ou 7X XXX XX XX
         // Accepte les numéros commencant par 70, 75, 76, 77, 78
-        const senegalRegex = /^(\+221|221)?[7][0,5-8]\d{7}$/;
+        const senegalRegex = /^(\+221|221)?7[05678]\d{7}$/;
         
         return senegalRegex.test(cleaned);
       },
@@ -136,7 +136,7 @@ const ContactsPage = () => {
     try {
       // Formater le numéro de téléphone en format international standard
       // Nettoyer d'abord le numéro de tous les espaces, tirets, etc.
-      let phoneNumber = data.phone_number.replace(/[\s\-\.()]/g, '');
+      let phoneNumber = data.phone_number.replace(/[\s.()-]/g, '');
       
       // S'assurer que le numéro commence par +221
       if (!phoneNumber.startsWith('+221')) {
@@ -160,10 +160,10 @@ const ContactsPage = () => {
         };
         
         // Mettre à jour le contact
-        await updateContact(contactState.currentContact.id, contactData);
+        const succeeded = await updateContact(contactState.currentContact.id, contactData);
         
         // Réinitialiser le formulaire si pas d'erreur
-        if (!contactState.error) {
+        if (succeeded) {
           reset();
           setIsEditing(false);
           clearCurrentContact();
@@ -177,10 +177,10 @@ const ContactsPage = () => {
         };
         
         // Créer le contact
-        await createContact(contactData);
+        const succeeded = await createContact(contactData);
         
         // Réinitialiser le formulaire si pas d'erreur
-        if (!contactState.error) {
+        if (succeeded) {
           reset();
         }
       }

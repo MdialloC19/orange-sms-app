@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link } from 'react-router-dom';
@@ -15,7 +15,7 @@ const smsSchema = z.object({
   recipient_number: z
     .string()
     .min(1, { message: 'Le numéro de téléphone est requis' })
-    .regex(/^(\+221|221)?[76|77|78|70|75]\d{7}$/, {
+    .regex(/^(\+221|221)?7[05678]\d{7}$/, {
       message: 'Entrez un numéro de téléphone sénégalais valide'
     }),
   message: z
@@ -33,13 +33,12 @@ const SendSmsPage = () => {
   const { state: smsState, sendSms, clearError, clearSuccess } = useSms();
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [showContactsList, setShowContactsList] = useState(false);
-  const [charsRemaining, setCharsRemaining] = useState(160);
 
   const {
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     reset,
     formState: { errors },
   } = useForm<SmsFormValues>({
@@ -52,14 +51,8 @@ const SendSmsPage = () => {
   });
 
   // Surveiller le champ message pour mettre à jour le compteur de caractères
-  const messageContent = watch('message');
-  useEffect(() => {
-    if (messageContent) {
-      setCharsRemaining(160 - messageContent.length);
-    } else {
-      setCharsRemaining(160);
-    }
-  }, [messageContent]);
+  const messageContent = useWatch({ control, name: 'message' });
+  const charsRemaining = 160 - (messageContent?.length ?? 0);
 
   // Charger les contacts depuis l'API
   useEffect(() => {
@@ -93,10 +86,10 @@ const SendSmsPage = () => {
       };
       
       // Envoyer le SMS via le contexte
-      await sendSms(smsData);
+      const succeeded = await sendSms(smsData);
       
       // Si envoi réussi et pas d'erreur, réinitialiser le formulaire
-      if (!smsState.error) {
+      if (succeeded) {
         reset();
         setSelectedContact(null);
       }

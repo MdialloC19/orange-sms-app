@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 # Base schemas for User
@@ -13,7 +13,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=6, max_length=128)
 
 
 class UserUpdate(UserBase):
@@ -25,8 +25,12 @@ class UserInDBBase(UserBase):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def serialize_id(cls, value):
+        return str(value) if value is not None else value
 
 
 class User(UserInDBBase):
@@ -44,13 +48,13 @@ class Token(BaseModel):
 
 
 class TokenPayload(BaseModel):
-    sub: Optional[str] = None  # ID utilisateur représenté en str
+    sub: str
 
 
 # Base schemas for Contact
 class ContactBase(BaseModel):
-    name: str
-    phone_number: str
+    name: str = Field(min_length=1, max_length=200)
+    phone_number: str = Field(min_length=1, max_length=64)
     notes: Optional[str] = None
 
 
@@ -59,8 +63,15 @@ class ContactCreate(ContactBase):
 
 
 class ContactUpdate(ContactBase):
-    name: Optional[str] = None
-    phone_number: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    phone_number: Optional[str] = Field(default=None, min_length=1, max_length=64)
+
+    @field_validator('name', 'phone_number', mode='before')
+    @classmethod
+    def reject_explicit_null(cls, value):
+        if value is None:
+            raise ValueError('This field cannot be null')
+        return value
 
 
 class ContactInDBBase(ContactBase):
@@ -69,8 +80,12 @@ class ContactInDBBase(ContactBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def serialize_id(cls, value):
+        return str(value) if value is not None else value
 
 
 class Contact(ContactInDBBase):
@@ -101,8 +116,12 @@ class SMSInDBBase(SMSBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def serialize_id(cls, value):
+        return str(value) if value is not None else value
 
 
 class SMS(SMSInDBBase):
@@ -112,7 +131,7 @@ class SMS(SMSInDBBase):
 # Schema for SMS Sending
 class SMSSend(BaseModel):
     recipient_number: str = Field(..., description="Numéro de téléphone du destinataire")
-    message: str = Field(..., description="Contenu du message")
+    message: str = Field(..., min_length=1, max_length=160, description="Contenu du message")
     recipient_id: Optional[str] = Field(None, description="ID du contact (optionnel)")
 
 
